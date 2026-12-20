@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exam Cheat</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: #f5f5f5;
+      font-family: Arial, sans-serif;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    h1 {
+      text-align: center;
+    }
+    .image-display {
+      text-align: center;
+      margin: 40px 0;
+    }
+    .image-display img {
+      max-width: 100%;
+      max-height: 600px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+    }
+    .no-image {
+      color: #666;
+      font-style: italic;
+    }
+    .buttons {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    .button {
+      padding: 12px 24px;
+      font-size: 16px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      background: #007bff;
+      color: white;
+      font-family: Arial, sans-serif;
+      transition: background 0.2s;
+    }
+    .button:hover {
+      background: #0056b3;
+    }
+    .button:active {
+      background: #004085;
+    }
+    .button.selected {
+      background: #ffc107;
+      color: #000;
+    }
+    .button.data-selected {
+      background: #28a745;
+      color: #fff;
+    }
+    #answer-key {
+      margin-top: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      text-align: center;
+      color: #333;
+    }
+    .upload-btn {
+      display: block;
+      margin: 20px auto;
+      padding: 12px 24px;
+      font-size: 16px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      background: #6c757d;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .upload-btn:hover {
+      background: #5a6268;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Exam Cheat</h1>
+
+    <button class="upload-btn" id="uploadBtn">Choose an image</button>
+
+    <div class="image-display" id="imageDisplay">
+      <p class="no-image">No image uploaded yet</p>
+    </div>
+
+    <div class="buttons" id="buttonContainer"></div>
+
+    <div id="answer-key">Answer key: Not set</div>
+  </div>
+
+  <script>
+    // Element references
+    const imageDisplay = document.getElementById('imageDisplay');
+    const buttonContainer = document.getElementById('buttonContainer');
+    const answerKeyEl = document.getElementById('answer-key');
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*';
+
+    // Click the hidden file input when the button is pressed
+    document.getElementById('uploadBtn').addEventListener('click', () => fileInput.click());
+
+    // Show the selected image locally (no server needed)
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        imageDisplay.innerHTML =
+          '<img src="' + event.target.result + '" alt="Uploaded image">';
+      };
+      reader.readAsDataURL(file);
+
+      createButtons();
+    });
+
+    // Create answer buttons (1-4)
+    function createButtons() {
+      buttonContainer.innerHTML = '';
+      for (let i = 1; i <= 4; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'button';
+        btn.textContent = i;
+        btn.dataset.value = i;
+        btn.addEventListener('click', () => selectButton(i));
+        buttonContainer.appendChild(btn);
+      }
+    }
+
+    // Select an answer, highlight it, and persist to localStorage
+    function selectButton(value) {
+      const buttons = buttonContainer.querySelectorAll('.button');
+      buttons.forEach((btn) => {
+        btn.classList.toggle('selected', parseInt(btn.dataset.value) === value);
+      });
+
+      localStorage.setItem('answerKey', value);
+      updateAnswerKey();
+    }
+
+    // Update the displayed answer key
+    function updateAnswerKey() {
+      const value = localStorage.getItem('answerKey');
+      answerKeyEl.textContent = 'Answer key: ' + (value !== null ? value : 'Not set');
+    }
+
+    // Restore state on load
+    createButtons();
+    updateAnswerKey();
+  </script>
+</body>
+</html>
