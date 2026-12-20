@@ -1,0 +1,15 @@
+{
+  "name": "helpp-exam-simple",
+  "version": "1.0.0",
+  "description": "Simple exam cheat app with a POST image API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  }
+}
