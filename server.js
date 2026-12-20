@@ -37,7 +37,7 @@ const uploadedImages = [];
 // Refresh from disk at startup (in case files already exist)
 fs.readdirSync(UPLOAD_DIR).forEach((name) => uploadedImages.push(name));
 
-// POST /upload — accept an image upload
+// POST /upload — accept an image upload (a new question)
 app.post('/upload', upload.single('image'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No image file uploaded (field name must be "image")' });
@@ -59,31 +59,33 @@ app.get('/image', (req, res) => {
   res.json({ url: '/uploads/' + latest });
 });
 
-// ---- Answer list feature ----
+// ---- Answer feature: one answer set per question (image) ----
 
-// In-memory list of submitted answers (most recent last)
-let answers = [];
+// Each question has an image and an array of selected options.
+// A question can have one answer (e.g. [1]) or multiple (e.g. [2, 3]).
+let questions = [];
 
-// POST /answer — submit a new answer (updates the current answer value)
+// POST /answer — set the answer (array of selected options) for a question image
 app.post('/answer', (req, res) => {
-  const { value } = req.body;
-  if (value === undefined || value === null) {
-    return res.status(400).json({ error: 'answer value is required' });
+  const { image, answer } = req.body;
+  if (!image) {
+    return res.status(400).json({ error: 'image is required' });
   }
-  answers.push(value);
-  res.json({
-    message: 'Answer submitted',
-    value,
-    answers
-  });
+  if (!Array.isArray(answer) || answer.length === 0) {
+    return res.status(400).json({ error: 'answer must be a non-empty array of options' });
+  }
+  const existing = questions.find((q) => q.image === image);
+  if (existing) {
+    existing.answer = answer;
+  } else {
+    questions.push({ image, answer });
+  }
+  res.json({ questions });
 });
 
-// GET /answer — return the answer variable (current value and full list)
+// GET /answer — return all questions with their answers
 app.get('/answer', (req, res) => {
-  res.json({
-    current: answers.length > 0 ? answers[answers.length - 1] : null,
-    answers
-  });
+  res.json({ questions });
 });
 
 // Serve uploaded images and the static frontend
