@@ -37,6 +37,9 @@ const uploadedImages = [];
 // Refresh from disk at startup (in case files already exist)
 fs.readdirSync(UPLOAD_DIR).forEach((name) => uploadedImages.push(name));
 
+// The single answer value (one value, updated/replaced on each submit)
+let answer = null;
+
 // POST /upload — accept an image upload (a new question)
 app.post('/upload', upload.single('image'), (req, res) => {
   if (!req.file) {
@@ -50,6 +53,25 @@ app.post('/upload', upload.single('image'), (req, res) => {
   });
 });
 
+// POST /clear-images — delete all posted images and reset the answer
+app.post('/clear-images', (req, res) => {
+  // Delete the files from disk
+  try {
+    fs.readdirSync(UPLOAD_DIR).forEach((name) => {
+      fs.unlinkSync(path.join(UPLOAD_DIR, name));
+    });
+  } catch (e) {
+    // ignore
+  }
+  uploadedImages.length = 0;
+  answer = null;
+  res.json({
+    message: 'All images cleared',
+    uploadedImages: uploadedImages.length,
+    answer
+  });
+});
+
 // GET /image — return the most recently uploaded image URL (if any)
 app.get('/image', (req, res) => {
   if (uploadedImages.length === 0) {
@@ -59,33 +81,19 @@ app.get('/image', (req, res) => {
   res.json({ url: '/uploads/' + latest });
 });
 
-// ---- Answer feature: one answer set per question (image) ----
-
-// Each question has an image and an array of selected options.
-// A question can have one answer (e.g. [1]) or multiple (e.g. [2, 3]).
-let questions = [];
-
-// POST /answer — set the answer (array of selected options) for a question image
+// POST /answer — update the single answer value
 app.post('/answer', (req, res) => {
-  const { image, answer } = req.body;
-  if (!image) {
-    return res.status(400).json({ error: 'image is required' });
+  const { value } = req.body;
+  if (value === undefined || value === null) {
+    return res.status(400).json({ error: 'answer value is required' });
   }
-  if (!Array.isArray(answer) || answer.length === 0) {
-    return res.status(400).json({ error: 'answer must be a non-empty array of options' });
-  }
-  const existing = questions.find((q) => q.image === image);
-  if (existing) {
-    existing.answer = answer;
-  } else {
-    questions.push({ image, answer });
-  }
-  res.json({ questions });
+  answer = value;
+  res.json({ message: 'Answer updated', answer });
 });
 
-// GET /answer — return all questions with their answers
+// GET /answer — return the answer variable
 app.get('/answer', (req, res) => {
-  res.json({ questions });
+  res.json({ answer });
 });
 
 // Serve uploaded images and the static frontend
