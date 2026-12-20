@@ -6,6 +6,9 @@ const fs = require('fs');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Parse JSON request bodies
+app.use(express.json());
+
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 // Serve the frontend from the repo root (index.html lives here)
 const PUBLIC_DIR = __dirname;
@@ -54,6 +57,33 @@ app.get('/image', (req, res) => {
   }
   const latest = uploadedImages[uploadedImages.length - 1];
   res.json({ url: '/uploads/' + latest });
+});
+
+// ---- Answer list feature ----
+
+// In-memory list of submitted answers (most recent last)
+let answers = [];
+
+// POST /answer — submit a new answer (updates the current answer value)
+app.post('/answer', (req, res) => {
+  const { value } = req.body;
+  if (value === undefined || value === null) {
+    return res.status(400).json({ error: 'answer value is required' });
+  }
+  answers.push(value);
+  res.json({
+    message: 'Answer submitted',
+    value,
+    answers
+  });
+});
+
+// GET /answer — return the answer variable (current value and full list)
+app.get('/answer', (req, res) => {
+  res.json({
+    current: answers.length > 0 ? answers[answers.length - 1] : null,
+    answers
+  });
 });
 
 // Serve uploaded images and the static frontend

@@ -61,12 +61,60 @@
       background: #ffc107;
       color: #000;
     }
-    #answer-key {
-      margin-top: 20px;
-      font-size: 18px;
+    .submit-row {
+      display: flex;
+      justify-content: center;
+      margin-top: 24px;
+    }
+    .submit-btn {
+      padding: 12px 36px;
+      font-size: 16px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      background: #28a745;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .submit-btn:hover {
+      background: #218838;
+    }
+    .answer-panel {
+      margin-top: 30px;
+      padding: 20px;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+    .answer-panel h3 {
+      margin: 0 0 10px 0;
+    }
+    #current-answer {
+      font-size: 20px;
       font-weight: bold;
-      text-align: center;
       color: #333;
+    }
+    #answer-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0 0;
+    }
+    #answer-list li {
+      padding: 6px 10px;
+      border-bottom: 1px solid #eee;
+      font-size: 15px;
+    }
+    #answer-list li:last-child {
+      border-bottom: none;
+    }
+    #status {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 14px;
+      color: #28a745;
+    }
+    #status.error {
+      color: #dc3545;
     }
   </style>
 </head>
@@ -80,14 +128,30 @@
 
     <div class="buttons" id="buttonContainer"></div>
 
-    <div id="answer-key">Answer key: Not set</div>
+    <div class="submit-row">
+      <button class="submit-btn" id="submitBtn">Submit</button>
+    </div>
+    <div id="status"></div>
+
+    <div class="answer-panel">
+      <h3>Answer</h3>
+      <div id="current-answer">Not set</div>
+      <h3>Answer List</h3>
+      <ul id="answer-list"></ul>
+    </div>
   </div>
 
   <script>
     // Element references
     const imageDisplay = document.getElementById('imageDisplay');
     const buttonContainer = document.getElementById('buttonContainer');
-    const answerKeyEl = document.getElementById('answer-key');
+    const currentAnswerEl = document.getElementById('current-answer');
+    const answerListEl = document.getElementById('answer-list');
+    const statusEl = document.getElementById('status');
+    const submitBtn = document.getElementById('submitBtn');
+
+    // Currently selected option (null until one is picked)
+    let selectedOption = null;
 
     // Display an image URL in the home page area.
     // Build the img via the DOM (never innerHTML) so untrusted URLs cannot inject markup/JS.
@@ -112,7 +176,7 @@
       }
     }
 
-    // Create answer buttons (1-4)
+    // Create option buttons (1-4)
     function createButtons() {
       buttonContainer.innerHTML = '';
       for (let i = 1; i <= 4; i++) {
@@ -120,32 +184,89 @@
         btn.className = 'button';
         btn.textContent = i;
         btn.dataset.value = i;
-        btn.addEventListener('click', () => selectButton(i));
+        btn.addEventListener('click', () => selectOption(i));
         buttonContainer.appendChild(btn);
       }
     }
 
-    // Select an answer, highlight it, and persist to localStorage
-    function selectButton(value) {
+    // Select an option and highlight it (does not submit yet)
+    function selectOption(value) {
+      selectedOption = value;
       const buttons = buttonContainer.querySelectorAll('.button');
       buttons.forEach((btn) => {
         btn.classList.toggle('selected', parseInt(btn.dataset.value) === value);
       });
-
-      localStorage.setItem('answerKey', value);
-      updateAnswerKey();
+      statusEl.textContent = 'Selected option: ' + value;
+      statusEl.className = '';
     }
 
-    // Update the displayed answer key
-    function updateAnswerKey() {
-      const value = localStorage.getItem('answerKey');
-      answerKeyEl.textContent = 'Answer key: ' + (value !== null ? value : 'Not set');
+    // Show a status message (green for success, red for errors)
+    function setStatus(message, isError) {
+      statusEl.textContent = message;
+      statusEl.className = isError ? 'error' : '';
+    }
+
+    // Render the answer variable and list returned by the server
+    function renderAnswers(data) {
+      currentAnswerEl.textContent = data.current !== null && data.current !== undefined
+        ? String(data.current)
+        : 'Not set';
+
+      answerListEl.innerHTML = '';
+      if (data.answers && data.answers.length > 0) {
+        data.answers.forEach((a, idx) => {
+          const li = document.createElement('li');
+          li.textContent = (idx + 1) + '. option ' + a;
+          answerListEl.appendChild(li);
+        });
+      } else {
+        const li = document.createElement('li');
+        li.textContent = 'No answers submitted yet';
+        answerListEl.appendChild(li);
+      }
+    }
+
+    // Submit the selected option to the server (updates the answer variable)
+    submitBtn.addEventListener('click', async () => {
+      if (selectedOption === null) {
+        setStatus('Select an option first', true);
+        return;
+      }
+      setStatus('Submitting...', false);
+      try {
+        const response = await fetch('/answer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ value: selectedOption })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Submit failed');
+        }
+        renderAnswers(data);
+        setStatus('Answer submitted', false);
+      } catch (err) {
+        console.error('Submit error:', err);
+        setStatus('Submit failed: ' + err.message, true);
+      }
+    });
+
+    // Load the current answer variable and list from the server on page open
+    async function loadAnswer() {
+      try {
+        const response = await fetch('/answer');
+        if (!response.ok) throw new Error('Failed to load answer');
+        const data = await response.json();
+        renderAnswers(data);
+      } catch (err) {
+        console.error('Error loading answer:', err);
+      }
     }
 
     // Restore state on load
     createButtons();
-    updateAnswerKey();
     loadLatestImage();
+    loadAnswer();
   </script>
 </body>
 </html>
