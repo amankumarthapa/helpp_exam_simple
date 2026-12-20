@@ -61,10 +61,6 @@
       background: #ffc107;
       color: #000;
     }
-    .button.data-selected {
-      background: #28a745;
-      color: #fff;
-    }
     #answer-key {
       margin-top: 20px;
       font-size: 18px;
@@ -72,38 +68,11 @@
       text-align: center;
       color: #333;
     }
-    .upload-btn {
-      display: block;
-      margin: 20px auto;
-      padding: 12px 24px;
-      font-size: 16px;
-      cursor: pointer;
-      border: none;
-      border-radius: 4px;
-      background: #6c757d;
-      color: white;
-      font-family: Arial, sans-serif;
-    }
-    .upload-btn:hover {
-      background: #5a6268;
-    }
-    #status {
-      text-align: center;
-      margin-top: 10px;
-      font-size: 14px;
-      color: #28a745;
-    }
-    #status.error {
-      color: #dc3545;
-    }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>Exam Cheat</h1>
-
-    <button class="upload-btn" id="uploadBtn">Post an image</button>
-    <div id="status"></div>
 
     <div class="image-display" id="imageDisplay">
       <p class="no-image">No image posted yet</p>
@@ -119,56 +88,11 @@
     const imageDisplay = document.getElementById('imageDisplay');
     const buttonContainer = document.getElementById('buttonContainer');
     const answerKeyEl = document.getElementById('answer-key');
-    const statusEl = document.getElementById('status');
-    const fileInput = document.createElement('input');
-    fileInput.type = 'file';
-    fileInput.accept = 'image/*';
-
-    // Click the hidden file input when the button is pressed
-    document.getElementById('uploadBtn').addEventListener('click', () => fileInput.click());
 
     // Display an image URL in the home page area
     function displayImage(url) {
       imageDisplay.innerHTML = '<img src="' + url + '" alt="Posted image">';
     }
-
-    // Show a status message (green for success, red for errors)
-    function setStatus(message, isError) {
-      statusEl.textContent = message;
-      statusEl.className = isError ? 'error' : '';
-    }
-
-    // POST the selected image to the API, then show it on the homepage
-    fileInput.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      setStatus('Uploading...', false);
-      const formData = new FormData();
-      formData.append('image', file);
-
-      try {
-        const response = await fetch('/upload', {
-          method: 'POST',
-          body: formData
-        });
-
-        if (!response.ok) {
-          throw new Error('Upload failed (' + response.status + ')');
-        }
-
-        const result = await response.json();
-        displayImage(result.url);
-        setStatus('Image posted successfully', false);
-        createButtons();
-      } catch (err) {
-        console.error('Upload error:', err);
-        setStatus('Upload failed', true);
-      }
-
-      // Allow uploading the same file again
-      fileInput.value = '';
-    });
 
     // Load the latest posted image (if any) when the page opens
     async function loadLatestImage() {
@@ -178,7 +102,6 @@
         const result = await response.json();
         if (result.url) {
           displayImage(result.url);
-          createButtons();
         }
       } catch (err) {
         console.error('Error loading image:', err);
