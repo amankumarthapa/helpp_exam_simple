@@ -4,7 +4,8 @@
   "description": "Simple exam cheat app with a POST image API",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node test-clear.js"
   },
   "license": "ISC",
   "type": "commonjs",
