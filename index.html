@@ -89,9 +89,13 @@
     const buttonContainer = document.getElementById('buttonContainer');
     const answerKeyEl = document.getElementById('answer-key');
 
-    // Display an image URL in the home page area
+    // Display an image URL in the home page area.
+    // Build the img via the DOM (never innerHTML) so untrusted URLs cannot inject markup/JS.
     function displayImage(url) {
-      imageDisplay.innerHTML = '<img src="' + url + '" alt="Posted image">';
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = 'Posted image';
+      imageDisplay.replaceChildren(img);
     }
 
     // Load the latest posted image (if any) when the page opens

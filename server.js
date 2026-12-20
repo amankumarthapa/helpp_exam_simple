@@ -15,10 +15,16 @@ if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
+// Sanitize an uploaded filename so it cannot inject unwanted characters (e.g. HTML)
+// into the derived URL. Keeps letters, digits, dots, dashes and underscores only.
+function safeFilename(name) {
+  return name.replace(/[^\w.\-]/g, '_');
+}
+
 // Multer storage config
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
-  filename: (req, file, cb) => cb(null, Date.now() + '-' + file.originalname)
+  filename: (req, file, cb) => cb(null, Date.now() + '-' + safeFilename(file.originalname))
 });
 const upload = multer({ storage });
 
