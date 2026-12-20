@@ -30,7 +30,7 @@ async function main() {
   try {
     // --- Test 1: clear on empty directory (no error, resets to null) ---
     {
-      const res = await fetch(base + '/clear-images', { method: 'POST' });
+      const res = await fetch(base + '/clear-images');
       assert.strictEqual(res.status, 200, 'clear-images should return 200');
       const data = await res.json();
       assert.deepStrictEqual(data, { message: 'All images cleared', uploadedImages: 0, answer: null });
@@ -43,7 +43,7 @@ async function main() {
       await upload(base);
       assert.strictEqual(fs.readdirSync(UPLOAD_DIR).length, 1, 'one file should exist after upload');
 
-      const res = await fetch(base + '/clear-images', { method: 'POST' });
+      const res = await fetch(base + '/clear-images');
       assert.strictEqual(res.status, 200);
       const data = await res.json();
       assert.strictEqual(data.uploadedImages, 0);
@@ -63,7 +63,7 @@ async function main() {
       let data = await res.json();
       assert.strictEqual(data.answer, 2, 'answer should be 2 before clear');
 
-      await fetch(base + '/clear-images', { method: 'POST' });
+      await fetch(base + '/clear-images');
       res = await fetch(base + '/answer');
       data = await res.json();
       assert.strictEqual(data.answer, null, 'answer should be null after clear');

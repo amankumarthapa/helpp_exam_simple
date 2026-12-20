@@ -53,8 +53,8 @@ app.post('/upload', upload.single('image'), (req, res) => {
   });
 });
 
-// POST /clear-images — delete all posted images and reset the answer
-app.post('/clear-images', (req, res) => {
+// GET /clear-images — delete all posted images and reset the answer
+app.get('/clear-images', (req, res) => {
   // Delete the files from disk
   try {
     fs.readdirSync(UPLOAD_DIR).forEach((name) => {
