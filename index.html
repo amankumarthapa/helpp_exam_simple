@@ -539,18 +539,18 @@
           renderAnswersList();
         }
 
-        // Remove the answered image and advance to the next one (or home if none remain)
+        // One answer completes the whole image upload. Remove every pending image.
         try {
-          const advanceRes = await fetch('/advance');
+          const advanceRes = await fetch('/advance-all');
           if (advanceRes.ok) {
             const adv = await advanceRes.json();
             imageQueue = (adv.images || []).map((i) => i.url);
           } else {
-            imageQueue.shift();
+            imageQueue = [];
           }
         } catch (e) {
-          // No API available (e.g. static hosting): advance locally only
-          imageQueue.shift();
+          // No API available (e.g. static hosting): clear the local queue only
+          imageQueue = [];
         }
         resetSelectionForCurrentImage();
         resetAnswerDisplay();

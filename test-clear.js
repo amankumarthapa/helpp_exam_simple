@@ -83,6 +83,25 @@ async function main() {
       pass++;
     }
 
+    // --- Test 5: one submitted answer clears all pending images ---
+    {
+      await upload(base);
+      await upload(base);
+      let res = await fetch(base + '/images');
+      let data = await res.json();
+      assert.strictEqual(data.images.length, 2, 'two images should be queued');
+
+      res = await fetch(base + '/advance-all');
+      data = await res.json();
+      assert.strictEqual(data.images.length, 0, 'all queued images should be cleared');
+      assert.strictEqual(fs.readdirSync(UPLOAD_DIR).length, 0, 'all image files should be deleted');
+
+      res = await fetch(base + '/answer');
+      data = await res.json();
+      assert.strictEqual(data.answer, 3, 'advance-all should keep the submitted answer');
+      pass++;
+    }
+
     console.log(`ALL ${pass} TESTS PASSED`);
   } catch (e) {
     console.error('TEST FAILED:', e);

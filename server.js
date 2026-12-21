@@ -116,6 +116,24 @@ app.get('/advance', (req, res) => {
   });
 });
 
+// GET /advance-all — finish the current answer and remove every pending image.
+// The submitted answer is kept; only the image queue is cleared.
+app.get('/advance-all', (req, res) => {
+  const removed = uploadedImages.splice(0);
+  removed.forEach((name) => {
+    try {
+      fs.unlinkSync(path.join(UPLOAD_DIR, name));
+    } catch (e) {
+      // ignore — the in-memory queue is the source of truth for the UI
+    }
+  });
+  res.json({
+    message: 'All pending images completed',
+    removed,
+    images: []
+  });
+});
+
 // Validate an option value: a single integer 1-4, or a non-empty list of them
 function isValidOptionValue(value) {
   if (Array.isArray(value)) {
