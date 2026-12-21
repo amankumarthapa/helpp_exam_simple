@@ -34,6 +34,28 @@
       color: #666;
       font-style: italic;
     }
+    .queue-count {
+      text-align: center;
+      color: #666;
+      font-size: 14px;
+      margin: 10px 0;
+    }
+    .gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+    .gallery img {
+      max-width: 100%;
+      max-height: 220px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+    }
+    /* The image being answered gets a highlight ring */
+    .gallery img.current {
+      border: 3px solid #007bff;
+    }
     .upload-row {
       display: flex;
       flex-direction: column;
@@ -129,15 +151,18 @@
   <div class="container">
     <h1>Exam Cheat</h1>
 
-    <!-- Upload an image directly (alternative to the backtick screenshot) -->
+    <!-- Upload images directly (alternative to the backtick screenshot) -->
     <div class="upload-row">
-      <button class="button" id="uploadBtn">Upload image</button>
-      <input type="file" id="fileInput" accept="image/*" hidden>
+      <button class="button" id="uploadBtn">Upload images</button>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
       <div id="upload-status"></div>
     </div>
 
+    <div class="queue-count" id="queueCount" style="display:none">
+      Answering image <b id="queueCurrent">1</b> of <b id="queueTotal">1</b>
+    </div>
     <div class="image-display" id="imageDisplay">
-      <p class="no-image">No image uploaded yet</p>
+      <div class="gallery" id="gallery"><p class="no-image">No image uploaded yet</p></div>
     </div>
 
     <!-- Options only become visible once an image is present -->
@@ -157,7 +182,6 @@
 
   <script>
     // Element references
-    const imageDisplay = document.getElementById('imageDisplay');
     const optionsArea = document.getElementById('optionsArea');
     const buttonContainer = document.getElementById('buttonContainer');
     const currentAnswerEl = document.getElementById('current-answer');
@@ -166,6 +190,13 @@
     const uploadBtn = document.getElementById('uploadBtn');
     const fileInput = document.getElementById('fileInput');
     const uploadStatusEl = document.getElementById('upload-status');
+    const gallery = document.getElementById('gallery');
+    const queueCountEl = document.getElementById('queueCount');
+    const queueCurrentEl = document.getElementById('queueCurrent');
+    const queueTotalEl = document.getElementById('queueTotal');
+
+    // Images currently queued, in order; the front of the array is the one being answered
+    let imageQueue = [];
 
     // Pick a local image and upload it directly to the /upload endpoint
     uploadBtn.addEventListener('click', () => fileInput.click());
@@ -176,28 +207,35 @@
     }
 
     fileInput.addEventListener('change', async () => {
-      const file = fileInput.files[0];
-      if (!file) return;
-      if (!file.type.startsWith('image/')) {
-        setUploadStatus('Please select an image file', true);
+      const files = Array.from(fileInput.files);
+      if (files.length === 0) return;
+      const images = files.filter((f) => f.type.startsWith('image/'));
+      if (images.length === 0) {
+        setUploadStatus('Please select image files', true);
         return;
       }
-      setUploadStatus('Uploading...', false);
-      const formData = new FormData();
-      formData.append('image', file);
+      setUploadStatus('Uploading ' + images.length + ' image' + (images.length > 1 ? 's' : '') + '...', false);
+      let ok = 0;
       try {
-        const response = await fetch('/upload', { method: 'POST', body: formData });
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || 'Upload failed');
+        for (const file of images) {
+          const formData = new FormData();
+          formData.append('image', file);
+          const response = await fetch('/upload', { method: 'POST', body: formData });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || 'Upload failed');
+          }
+          imageQueue.push(data.url);
+          ok++;
         }
-        displayImage(data.url);
-        setUploadStatus('Image uploaded', false);
+        renderQueue();
+        setUploadStatus(ok + ' image' + (ok > 1 ? 's' : '') + ' uploaded', false);
       } catch (err) {
         console.error('Upload error:', err);
+        renderQueue();
         setUploadStatus('Upload failed: ' + err.message, true);
       } finally {
-        // Allow selecting the same file again
+        // Allow selecting the same files again
         fileInput.value = '';
       }
     });
@@ -205,33 +243,51 @@
     // Selected option for the current question (single value)
     let selectedOption = null;
 
-    // Display an image URL in the home page area.
-    // Build the img via the DOM (never innerHTML) so untrusted URLs cannot inject markup/JS.
-    function displayImage(url) {
-      const img = document.createElement('img');
-      img.src = url;
-      img.alt = 'Posted image';
-      imageDisplay.replaceChildren(img);
-      // Show options now that a question image exists
-      optionsArea.style.display = 'block';
-      selectedOption = null;
-      refreshButtonHighlight();
+    // Show every queued image, highlighting the one being answered (the front of the queue).
+    // Build the imgs via the DOM (never innerHTML) so untrusted URLs cannot inject markup/JS.
+    function renderQueue() {
+      const hasImages = imageQueue.length > 0;
+      queueCountEl.style.display = hasImages ? 'block' : 'none';
+      if (hasImages) {
+        queueCurrentEl.textContent = '1';
+        queueTotalEl.textContent = String(imageQueue.length);
+      }
+      if (hasImages) {
+        gallery.replaceChildren(...imageQueue.map((url, i) => {
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'Posted image';
+          if (i === 0) img.classList.add('current');
+          return img;
+        }));
+      } else {
+        const p = document.createElement('p');
+        p.className = 'no-image';
+        p.textContent = 'No image uploaded yet';
+        gallery.replaceChildren(p);
+      }
+      // Show options as long as at least one question image is waiting
+      optionsArea.style.display = hasImages ? 'block' : 'none';
     }
 
-    // Load the latest posted image (if any) when the page opens
-    async function loadLatestImage() {
+    // Load all queued images (if any) when the page opens
+    async function loadQueue() {
       try {
-        const response = await fetch('/image');
-        if (!response.ok) throw new Error('Failed to load image');
+        const response = await fetch('/images');
+        if (!response.ok) throw new Error('Failed to load images');
         const result = await response.json();
-        if (result.url) {
-          displayImage(result.url);
-        } else {
-          optionsArea.style.display = 'none';
-        }
+        imageQueue = (result.images || []).map((i) => i.url);
+        renderQueue();
       } catch (err) {
-        console.error('Error loading image:', err);
+        console.error('Error loading images:', err);
       }
+    }
+
+    // Move to the next queued image (or home if none remain), then reset the option selection
+    function resetSelectionForCurrentImage() {
+      selectedOption = null;
+      refreshButtonHighlight();
+      setStatus('', false);
     }
 
     // Create option buttons (1-4). Clicking selects a single option.
@@ -268,10 +324,14 @@
       statusEl.className = isError ? 'error' : '';
     }
 
-    // Submit the selected option (single answer value) to the server
+    // Submit the selected option for the current image, then advance to the next
     submitBtn.addEventListener('click', async () => {
       if (selectedOption === null) {
         setStatus('Select an option first', true);
+        return;
+      }
+      if (imageQueue.length === 0) {
+        setStatus('Upload an image first', true);
         return;
       }
       setStatus('Submitting...', false);
@@ -287,20 +347,25 @@
         }
         currentAnswerEl.textContent = String(data.answer);
         setStatus('Answer updated', false);
-        // Thank-you popup, then return to the home page (fresh state, answer kept)
-        alert('Thank you! Your answer has been submitted.');
+
+        // Remove the answered image and advance to the next one (or home if none remain)
         try {
-          // Clear the posted images, then re-set the answer so it survives the reset
-          await fetch('/clear-images');
-          await fetch('/answer', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ value: selectedOption })
-          });
+          const advanceRes = await fetch('/advance');
+          if (advanceRes.ok) {
+            const adv = await advanceRes.json();
+            imageQueue = (adv.images || []).map((i) => i.url);
+          } else {
+            imageQueue.shift();
+          }
         } catch (e) {
-          console.error('Reset error:', e);
+          // No API available (e.g. static hosting): advance locally only
+          imageQueue.shift();
         }
-        window.location.reload();
+        resetSelectionForCurrentImage();
+        renderQueue();
+
+        // Thank-you popup, then the next queued image (or the home view) is shown
+        alert('Thank you! Your answer has been submitted.');
       } catch (err) {
         console.error('Submit error:', err);
         setStatus('Submit failed: ' + err.message, true);
@@ -323,7 +388,7 @@
 
     // Restore state on load
     createButtons();
-    loadLatestImage();
+    loadQueue();
     loadAnswer();
   </script>
 </body>

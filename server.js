@@ -81,6 +81,32 @@ app.get('/image', (req, res) => {
   res.json({ url: '/uploads/' + latest });
 });
 
+// GET /images — return every uploaded image in queue order (oldest first)
+app.get('/images', (req, res) => {
+  res.json({
+    images: uploadedImages.map((name) => ({ filename: name, url: '/uploads/' + name }))
+  });
+});
+
+// GET /advance — remove the current (front/oldest) image and its file,
+// so the next queued image moves into the active slot
+app.get('/advance', (req, res) => {
+  if (uploadedImages.length === 0) {
+    return res.json({ message: 'No images to advance', images: [] });
+  }
+  const removed = uploadedImages.shift();
+  try {
+    fs.unlinkSync(path.join(UPLOAD_DIR, removed));
+  } catch (e) {
+    // ignore — the in-memory queue is the source of truth for the UI
+  }
+  res.json({
+    message: 'Advanced to next image',
+    removed,
+    images: uploadedImages.map((name) => ({ filename: name, url: '/uploads/' + name }))
+  });
+});
+
 // POST /answer — update the single answer value
 app.post('/answer', (req, res) => {
   const { value } = req.body;
