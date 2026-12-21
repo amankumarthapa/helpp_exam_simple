@@ -160,6 +160,31 @@
     .submit-btn:hover {
       background: #218838;
     }
+    .text-answer-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 16px;
+    }
+    .text-answer-row label {
+      font-size: 14px;
+      color: #666;
+    }
+    #textInput {
+      width: 100%;
+      max-width: 480px;
+      padding: 10px 14px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-family: Arial, sans-serif;
+      box-sizing: border-box;
+    }
+    #textInput:focus {
+      outline: none;
+      border-color: #007bff;
+    }
     .answer-panel {
       margin-top: 30px;
       padding: 20px;
@@ -214,6 +239,17 @@
     <!-- Options only become visible once an image is present -->
     <div class="options-area" id="optionsArea">
       <div class="buttons" id="buttonContainer"></div>
+      <!-- Free-text answer for the current question (optional alongside the options) -->
+      <div class="text-answer-row">
+        <label for="textInput">Type your answer</label>
+        <input
+          type="text"
+          id="textInput"
+          placeholder="Or type your answer here"
+          maxlength="1000"
+          autocomplete="off"
+        >
+      </div>
       <div class="submit-row">
         <button class="submit-btn" id="submitBtn">Submit</button>
       </div>
@@ -243,11 +279,39 @@
     const queueTotalEl = document.getElementById('queueTotal');
     const multipleModeEl = document.getElementById('multipleMode');
     const answersListEl = document.getElementById('answersList');
+    const textInput = document.getElementById('textInput');
+    const MAX_ANSWER_TEXT = 1000;
 
     // Images currently queued, in order; the front of the array is the one being answered
     let imageQueue = [];
     // All answers submitted while in multiple-answers mode
     let submittedAnswers = [];
+
+    // Render the stored answer (a value and/or free text) for the Answer panel
+    function renderStoredAnswer(data) {
+      const hasValue = data.answer !== null && data.answer !== undefined;
+      const valueStr = hasValue
+        ? (Array.isArray(data.answer) ? data.answer.join(', ') : String(data.answer))
+        : '';
+      const text = data.text;
+      if (valueStr && text) return valueStr + ' — "' + text + '"';
+      if (text) return '"' + text + '"';
+      return valueStr;
+    }
+
+    // Format one history entry ({ value, text }) or a legacy plain value for display
+    function formatAnswer(entry) {
+      if (entry === null || entry === undefined) return '—';
+      if (typeof entry === 'object' && !Array.isArray(entry)) {
+        const parts = [];
+        if (entry.value !== null && entry.value !== undefined) {
+          parts.push(Array.isArray(entry.value) ? entry.value.join(', ') : String(entry.value));
+        }
+        if (entry.text) parts.push('"' + entry.text + '"');
+        return parts.length > 0 ? parts.join(' + ') : '—';
+      }
+      return Array.isArray(entry) ? entry.join(', ') : String(entry);
+    }
 
     // Render the accumulated answers list (visible only in multiple mode)
     function renderAnswersList() {
@@ -258,7 +322,7 @@
           Object.assign(document.createElement('span'), { className: 'label', textContent: 'All answers (' + submittedAnswers.length + '):' }),
           ...submittedAnswers.map((v) => Object.assign(document.createElement('span'), {
             className: 'chip',
-            textContent: Array.isArray(v) ? v.join(', ') : String(v)
+            textContent: formatAnswer(v)
           }))
         ]);
       }
@@ -371,9 +435,11 @@
       }
     }
 
-    // Move to the next queued image (or home if none remain), then reset the option selection
+    // Move to the next queued image (or home if none remain), then reset the
+    // option selection and the free-text input for the next question
     function resetSelectionForCurrentImage() {
       selectionSet.clear();
+      textInput.value = '';
       refreshButtonHighlight();
       setStatus('', false);
     }
@@ -433,20 +499,29 @@
         setStatus('Upload an image first', true);
         return;
       }
-      if (selectionSet.size === 0) {
-        setStatus('Select an option first', true);
+      const text = textInput.value.trim();
+      const selected = Array.from(selectionSet).sort((a, b) => a - b);
+      const hasOptions = selected.length > 0;
+      if (!hasOptions && !text) {
+        setStatus('Select an option or type an answer', true);
+        return;
+      }
+      if (text.length > MAX_ANSWER_TEXT) {
+        setStatus('Answer text must be ' + MAX_ANSWER_TEXT + ' characters or fewer', true);
         return;
       }
       // Build the value to send: a single number in single mode,
-      // a sorted list in multiple mode
-      const selected = Array.from(selectionSet).sort((a, b) => a - b);
-      const value = multipleModeEl.checked ? selected : selected[0];
+      // a sorted list in multiple mode. Omitted when only text is entered.
+      const value = hasOptions ? (multipleModeEl.checked ? selected : selected[0]) : undefined;
       setStatus('Submitting...', false);
       try {
+        const payload = {};
+        if (value !== undefined) payload.value = value;
+        if (text) payload.text = text;
         const response = await fetch('/answer', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ value })
+          body: JSON.stringify(payload)
         });
         let data;
         try {
@@ -457,9 +532,7 @@
         if (!response.ok) {
           throw new Error(data.error || 'Submit failed');
         }
-        currentAnswerEl.textContent = Array.isArray(data.answer)
-          ? data.answer.join(', ')
-          : String(data.answer);
+        currentAnswerEl.textContent = renderStoredAnswer(data);
         setStatus('Answer updated', false);
         if (data.submittedAnswers) {
           submittedAnswers = data.submittedAnswers;
@@ -503,9 +576,9 @@
         const response = await fetch('/answer');
         if (!response.ok) throw new Error('Failed to load answer');
         const data = await response.json();
-        currentAnswerEl.textContent = data.answer !== null && data.answer !== undefined
-          ? (Array.isArray(data.answer) ? data.answer.join(', ') : String(data.answer))
-          : 'Not set';
+        const hasValue = data.answer !== null && data.answer !== undefined;
+        const hasText = !!data.text;
+        currentAnswerEl.textContent = hasValue || hasText ? renderStoredAnswer(data) : 'Not set';
       } catch (err) {
         console.error('Error loading answer:', err);
         currentAnswerEl.textContent = 'Not set';

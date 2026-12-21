@@ -37,8 +37,12 @@ const uploadedImages = [];
 // Refresh from disk at startup (in case files already exist)
 fs.readdirSync(UPLOAD_DIR).forEach((name) => uploadedImages.push(name));
 
-// The single answer value (one value, updated/replaced on each submit)
+// The answer value (a number or list, updated/replaced on each submit)
 let answer = null;
+// The free-text answer (replaced on each submit that includes one)
+let answerText = null;
+// Max length for the free-text answer
+const MAX_ANSWER_TEXT = 1000;
 // Multiple-answers mode: when on, every submitted answer is also kept in a list
 let multipleAnswersMode = false;
 const submittedAnswers = [];
@@ -68,6 +72,7 @@ app.get('/clear-images', (req, res) => {
   }
   uploadedImages.length = 0;
   answer = null;
+  answerText = null;
   submittedAnswers.length = 0;
   res.json({
     message: 'All images cleared',
@@ -111,35 +116,50 @@ app.get('/advance', (req, res) => {
   });
 });
 
-// POST /answer — update the answer value (a single value, or a list in multiple mode)
-app.post('/answer', (req, res) => {
-  const { value } = req.body;
-  if (value === undefined || value === null) {
-    return res.status(400).json({ error: 'answer value is required' });
-  }
+// Validate an option value: a single integer 1-4, or a non-empty list of them
+function isValidOptionValue(value) {
   if (Array.isArray(value)) {
-    // A list answer must be non-empty, with valid option values
-    if (value.length === 0) {
-      return res.status(400).json({ error: 'answer list must not be empty' });
-    }
-    const valid = value.every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4);
-    if (!valid) {
-      return res.status(400).json({ error: 'answer list values must be integers 1-4' });
-    }
-  } else if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 4) {
-    return res.status(400).json({ error: 'answer value must be a number 1-4' });
+    return value.length > 0 &&
+      value.every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4);
   }
-  answer = value;
-  // In multiple mode, also keep every answer that gets submitted
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 4;
+}
+
+// Validate a free-text answer: a string (may be empty only if omitted), max length enforced
+function isValidAnswerText(text) {
+  return typeof text === 'string' && text.length <= MAX_ANSWER_TEXT;
+}
+
+// POST /answer — update the answer value and/or free-text answer.
+// Body: { value?, text? } where value is a single option or a list (multiple mode)
+// and text is the free-text answer. At least one of the two is required.
+app.post('/answer', (req, res) => {
+  const body = req.body || {};
+  const hasValue = body.value !== undefined && body.value !== null;
+  const hasText = typeof body.text === 'string' && body.text.trim().length > 0;
+
+  if (!hasValue && !hasText) {
+    return res.status(400).json({ error: 'Either an answer value or answer text is required' });
+  }
+  if (hasValue && !isValidOptionValue(body.value)) {
+    return res.status(400).json({ error: 'answer value must be a number 1-4 (or a non-empty list of them)' });
+  }
+  if (hasText && !isValidAnswerText(body.text)) {
+    return res.status(400).json({ error: 'answer text must be a string of at most ' + MAX_ANSWER_TEXT + ' characters' });
+  }
+
+  if (hasValue) answer = body.value;
+  if (hasText) answerText = body.text.trim();
+  // In multiple mode, keep every submitted answer (value and/or text)
   if (multipleAnswersMode) {
-    submittedAnswers.push(value);
+    submittedAnswers.push({ value: hasValue ? body.value : null, text: hasText ? body.text.trim() : null });
   }
-  res.json({ message: 'Answer updated', answer, submittedAnswers });
+  res.json({ message: 'Answer updated', answer, text: answerText, submittedAnswers });
 });
 
-// GET /answer — return the answer variable
+// GET /answer — return the stored answer value and free-text answer
 app.get('/answer', (req, res) => {
-  res.json({ answer });
+  res.json({ answer, text: answerText });
 });
 
 // POST /set-answer-mode — switch between single/multiple answer modes
