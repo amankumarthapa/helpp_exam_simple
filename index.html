@@ -287,6 +287,20 @@
         }
         currentAnswerEl.textContent = String(data.answer);
         setStatus('Answer updated', false);
+        // Thank-you popup, then return to the home page (fresh state, answer kept)
+        alert('Thank you! Your answer has been submitted.');
+        try {
+          // Clear the posted images, then re-set the answer so it survives the reset
+          await fetch('/clear-images');
+          await fetch('/answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ value: selectedOption })
+          });
+        } catch (e) {
+          console.error('Reset error:', e);
+        }
+        window.location.reload();
       } catch (err) {
         console.error('Submit error:', err);
         setStatus('Submit failed: ' + err.message, true);
