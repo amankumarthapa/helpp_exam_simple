@@ -5,9 +5,11 @@ Controls
 hold ` (backtick) and click two points
     capture that screen region and upload it to the server
 
-` + a number key (e.g. ` + 1)
+` + 1
     fetch the stored answer from the server (GET /answer) and blink it on
     the Num Lock key
+
+    (other backtick+number keys are reserved for future features)
 
 Blink code
 ----------
@@ -202,12 +204,13 @@ def on_key_press(key):
         if key == backtick_key:
             key_pressed = True
         elif key_pressed:
-            # backtick + a number key (e.g. `+1): fetch the answer and blink it
+            # backtick + 1: fetch the answer and blink it.
+            # Other backtick+number keys are reserved for future features
             try:
                 key_char = key.char
-                if key_char and key_char in '1234567890':
+                if key_char == '1':
                     key_pressed = False
-                    print(f"[blink] `+{key_char} received")
+                    print("[blink] `+1 received")
                     # Run in a background thread so the HTTP fetch and the
                     # key presses never block the global listeners
                     threading.Thread(
@@ -401,7 +404,7 @@ def run_listeners():
     mouse_listener.start()
 
     print("Screenshot taker active - hold ` (backtick) and click 2 points on screen")
-    print(f"` + a number key fetches the answer and blinks it on Num Lock"
+    print(f"` + 1 fetches the answer and blinks it on Num Lock"
           f"{' (dry-run: no keys pressed)' if DRY_RUN else ''}")
     print("Press Ctrl+C to exit")
 
