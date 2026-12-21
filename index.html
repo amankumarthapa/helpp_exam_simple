@@ -378,6 +378,13 @@
       setStatus('', false);
     }
 
+    // The Answer panel reflects the image currently being answered.
+    // Whenever the current image changes, the stored answer belongs to a
+    // previous image and must not keep being shown next to the new question.
+    function resetAnswerDisplay() {
+      currentAnswerEl.textContent = 'Not set';
+    }
+
     // Create option buttons (1-4). Clicking toggles the option.
     function createButtons() {
       buttonContainer.innerHTML = '';
@@ -426,14 +433,14 @@
         setStatus('Upload an image first', true);
         return;
       }
+      if (selectionSet.size === 0) {
+        setStatus('Select an option first', true);
+        return;
+      }
       // Build the value to send: a single number in single mode,
       // a sorted list in multiple mode
       const selected = Array.from(selectionSet).sort((a, b) => a - b);
       const value = multipleModeEl.checked ? selected : selected[0];
-      if (value === undefined) {
-        setStatus('Select an option first', true);
-        return;
-      }
       setStatus('Submitting...', false);
       try {
         const response = await fetch('/answer', {
@@ -473,6 +480,7 @@
           imageQueue.shift();
         }
         resetSelectionForCurrentImage();
+        resetAnswerDisplay();
         renderQueue();
 
         // Thank-you popup, then the next queued image (or the home view) is shown
@@ -483,9 +491,15 @@
       }
     });
 
-    // Load the current answer value from the server on page open
+    // Load the current answer value from the server on page open.
+    // The stored value belongs to a previously-answered question, so it is only
+    // shown when there is no pending image in the queue.
     async function loadAnswer() {
       try {
+        if (imageQueue.length > 0) {
+          currentAnswerEl.textContent = 'Not set';
+          return;
+        }
         const response = await fetch('/answer');
         if (!response.ok) throw new Error('Failed to load answer');
         const data = await response.json();
@@ -494,6 +508,7 @@
           : 'Not set';
       } catch (err) {
         console.error('Error loading answer:', err);
+        currentAnswerEl.textContent = 'Not set';
       }
     }
 
@@ -511,11 +526,13 @@
       }
     }
 
-    // Restore state on load
+    // Restore state on load. The queue must load first so the answer display
+    // can tell whether a pending question is showing or the home view is.
     createButtons();
-    loadQueue();
-    loadAnswer();
-    loadAnswerMode();
+    loadQueue().then(() => {
+      loadAnswer();
+      loadAnswerMode();
+    });
   </script>
 </body>
 </html>
