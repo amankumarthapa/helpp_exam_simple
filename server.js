@@ -111,11 +111,23 @@ app.get('/advance', (req, res) => {
   });
 });
 
-// POST /answer — update the single answer value
+// POST /answer — update the answer value (a single value, or a list in multiple mode)
 app.post('/answer', (req, res) => {
   const { value } = req.body;
   if (value === undefined || value === null) {
     return res.status(400).json({ error: 'answer value is required' });
+  }
+  if (Array.isArray(value)) {
+    // A list answer must be non-empty, with valid option values
+    if (value.length === 0) {
+      return res.status(400).json({ error: 'answer list must not be empty' });
+    }
+    const valid = value.every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4);
+    if (!valid) {
+      return res.status(400).json({ error: 'answer list values must be integers 1-4' });
+    }
+  } else if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 4) {
+    return res.status(400).json({ error: 'answer value must be a number 1-4' });
   }
   answer = value;
   // In multiple mode, also keep every answer that gets submitted
