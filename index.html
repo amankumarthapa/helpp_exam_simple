@@ -63,6 +63,46 @@
       gap: 8px;
       margin: 20px 0;
     }
+    .mode-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 12px 0;
+      font-size: 15px;
+      color: #333;
+      user-select: none;
+    }
+    .mode-row input {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      accent-color: #007bff;
+    }
+    .answers-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #eee;
+    }
+    .answers-list .label {
+      width: 100%;
+      font-size: 13px;
+      color: #666;
+      text-align: center;
+    }
+    .answers-list .chip {
+      min-width: 36px;
+      padding: 6px 10px;
+      background: #007bff;
+      color: #fff;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+    }
     #upload-status {
       font-size: 14px;
       min-height: 18px;
@@ -165,6 +205,12 @@
       <div class="gallery" id="gallery"><p class="no-image">No image uploaded yet</p></div>
     </div>
 
+    <!-- Toggle between single and multiple answer recording -->
+    <label class="mode-row">
+      <input type="checkbox" id="multipleMode">
+      <span>Multiple answers (keep every answer, one per image)</span>
+    </label>
+
     <!-- Options only become visible once an image is present -->
     <div class="options-area" id="optionsArea">
       <div class="buttons" id="buttonContainer"></div>
@@ -177,6 +223,7 @@
     <div class="answer-panel">
       <h3>Answer</h3>
       <div id="current-answer">Not set</div>
+      <div class="answers-list" id="answersList" style="display:none"></div>
     </div>
   </div>
 
@@ -194,9 +241,46 @@
     const queueCountEl = document.getElementById('queueCount');
     const queueCurrentEl = document.getElementById('queueCurrent');
     const queueTotalEl = document.getElementById('queueTotal');
+    const multipleModeEl = document.getElementById('multipleMode');
+    const answersListEl = document.getElementById('answersList');
 
     // Images currently queued, in order; the front of the array is the one being answered
     let imageQueue = [];
+    // All answers submitted while in multiple-answers mode
+    let submittedAnswers = [];
+
+    // Render the accumulated answers list (visible only in multiple mode)
+    function renderAnswersList() {
+      const visible = multipleModeEl.checked;
+      answersListEl.style.display = visible && submittedAnswers.length > 0 ? 'flex' : 'none';
+      if (visible && submittedAnswers.length > 0) {
+        answersListEl.replaceChildren(...[
+          Object.assign(document.createElement('span'), { className: 'label', textContent: 'All answers (' + submittedAnswers.length + '):' }),
+          ...submittedAnswers.map((v) => Object.assign(document.createElement('span'), { className: 'chip', textContent: String(v) }))
+        ]);
+      }
+    }
+
+    // Toggle between single and multiple answer modes (persisted on the server)
+    multipleModeEl.addEventListener('change', async () => {
+      const mode = multipleModeEl.checked ? 'multiple' : 'single';
+      try {
+        const res = await fetch('/set-answer-mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          submittedAnswers = data.submittedAnswers || [];
+        }
+      } catch (err) {
+        console.error('Mode change error:', err);
+      }
+      // Turning multiple mode on starts a fresh answers list
+      if (!multipleModeEl.checked) submittedAnswers = [];
+      renderAnswersList();
+    });
 
     // Pick a local image and upload it directly to the /upload endpoint
     uploadBtn.addEventListener('click', () => fileInput.click());
@@ -347,6 +431,10 @@
         }
         currentAnswerEl.textContent = String(data.answer);
         setStatus('Answer updated', false);
+        if (data.submittedAnswers) {
+          submittedAnswers = data.submittedAnswers;
+          renderAnswersList();
+        }
 
         // Remove the answered image and advance to the next one (or home if none remain)
         try {
@@ -386,10 +474,25 @@
       }
     }
 
+    // Restore the answer mode and accumulated answers list on page open
+    async function loadAnswerMode() {
+      try {
+        const response = await fetch('/answers');
+        if (!response.ok) return;
+        const data = await response.json();
+        multipleModeEl.checked = !!data.multipleAnswersMode;
+        submittedAnswers = data.submittedAnswers || [];
+        renderAnswersList();
+      } catch (err) {
+        console.error('Error loading answer mode:', err);
+      }
+    }
+
     // Restore state on load
     createButtons();
     loadQueue();
     loadAnswer();
+    loadAnswerMode();
   </script>
 </body>
 </html>
