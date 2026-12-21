@@ -117,6 +117,7 @@
     }
     .buttons {
       display: flex;
+      flex-wrap: wrap;
       gap: 10px;
       justify-content: center;
       margin-top: 20px;
@@ -451,10 +452,12 @@
       currentAnswerEl.textContent = 'Not set';
     }
 
-    // Create option buttons (1-6). Clicking toggles the option.
+    // Create all option buttons (1 through OPTION_COUNT). Clicking toggles the option.
+    const OPTION_COUNT = 6;
+
     function createButtons() {
-      buttonContainer.innerHTML = '';
-      for (let i = 1; i <= 6; i++) {
+      buttonContainer.replaceChildren();
+      for (let i = 1; i <= OPTION_COUNT; i++) {
         const btn = document.createElement('button');
         btn.className = 'button';
         btn.textContent = i;
