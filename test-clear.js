@@ -102,6 +102,30 @@ async function main() {
       pass++;
     }
 
+    // --- Test 6: options 1-6 are accepted and values above 6 are rejected ---
+    {
+      const postAnswer = (value) => fetch(base + '/answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value })
+      });
+
+      let res = await postAnswer(6);
+      assert.strictEqual(res.status, 200, 'option 6 should be accepted');
+      let data = await res.json();
+      assert.strictEqual(data.answer, 6);
+
+      res = await postAnswer([1, 2, 3, 4, 5, 6]);
+      assert.strictEqual(res.status, 200, 'a list containing options 1-6 should be accepted');
+
+      res = await postAnswer(7);
+      assert.strictEqual(res.status, 400, 'option 7 should be rejected');
+
+      res = await postAnswer([1, 7]);
+      assert.strictEqual(res.status, 400, 'a list containing option 7 should be rejected');
+      pass++;
+    }
+
     console.log(`ALL ${pass} TESTS PASSED`);
   } catch (e) {
     console.error('TEST FAILED:', e);

@@ -5,6 +5,7 @@ const fs = require('fs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const MAX_OPTION_VALUE = 6;
 
 // Parse JSON request bodies
 app.use(express.json());
@@ -138,13 +139,15 @@ app.get('/advance-all', (req, res) => {
   });
 });
 
-// Validate an option value: a single integer 1-4, or a non-empty list of them
+// Validate an option value: a single integer 1-6, or a non-empty list of them
 function isValidOptionValue(value) {
   if (Array.isArray(value)) {
     return value.length > 0 &&
-      value.every((v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4);
+      value.every((v) => typeof v === 'number' && Number.isInteger(v) &&
+        v >= 1 && v <= MAX_OPTION_VALUE);
   }
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 4;
+  return typeof value === 'number' && Number.isInteger(value) &&
+    value >= 1 && value <= MAX_OPTION_VALUE;
 }
 
 // Validate a free-text answer: a string (may be empty only if omitted), max length enforced
@@ -164,7 +167,7 @@ app.post('/answer', (req, res) => {
     return res.status(400).json({ error: 'Either an answer value or answer text is required' });
   }
   if (hasValue && !isValidOptionValue(body.value)) {
-    return res.status(400).json({ error: 'answer value must be a number 1-4 (or a non-empty list of them)' });
+    return res.status(400).json({ error: 'answer value must be a number 1-6 (or a non-empty list of them)' });
   }
   if (hasText && !isValidAnswerText(body.text)) {
     return res.status(400).json({ error: 'answer text must be a string of at most ' + MAX_ANSWER_TEXT + ' characters' });

@@ -1,6 +1,6 @@
 # Exam Cheat
 
-A simple app that lets you POST an image through an API endpoint and shows that image on the home page. It also keeps the old 1–4 answer picker (saved in `localStorage`).
+A simple app that lets you POST an image through an API endpoint and shows that image on the home page. It also provides a 1–6 answer picker.
 
 ## Important: this needs a server
 
