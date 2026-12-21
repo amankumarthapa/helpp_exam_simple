@@ -38,6 +38,7 @@ import time
 
 import mss
 import requests
+import pyperclip
 from pynput import keyboard, mouse
 from pynput.keyboard import KeyCode, Key, Controller
 
@@ -182,15 +183,90 @@ def fetch_and_blink(answer_url, dry_run=False):
         values, problems = extract_answer(payload)
         for p in problems:
             print(f"[blink] warning: {p}")
-        if not values:
+
+        # Determine if there's text to type
+        text = payload.get("text")
+        has_text = text and isinstance(text, str) and text.strip()
+
+        # Copy text to clipboard (clear previous content)
+        if has_text:
+            try:
+                pyperclip.copy(text)
+                print(f"[blink] text copied to clipboard: {text!r}")
+            except Exception as e:
+                print(f"[blink] failed to copy text to clipboard: {e}")
+
+        if not values and has_text:
+            # Text-only answer (no numeric values to blink)
+            if dry_run:
+                print(f"[blink] would type text: {text!r} (dry-run: no keys pressed)")
+            else:
+                try:
+                    kbd.type(text)
+                    print(f"[blink] typed text: {text!r}")
+                except Exception as e:
+                    print(f"[blink] failed to type text: {e}")
+            # Still proceed below if there are also values (shouldn't normally happen
+            # but handle gracefully)
+
+        if values:
+            total = sum(n * 2 for n in values)
+            suffix = f", text {text!r}" if text else ""
+            print(f"[blink] answer {values}{suffix} -> {total} num_lock presses")
+            perform_blinks(values, dry_run=dry_run)
+
+            # After blinking values, type the received text if present
+            if has_text:
+                if dry_run:
+                    print(f"[blink] would type text: {text!r} after blinks (dry-run)")
+                else:
+                    try:
+                        kbd.type(text)
+                        print(f"[blink] typed text: {text!r} after blinks")
+                    except Exception as e:
+                        print(f"[blink] failed to type text after blinks: {e}")
+        elif has_text:
+            # No values but there is text - already typed above, nothing more to do
+            pass
+        else:
             print("[blink] nothing to blink")
+
+    finally:
+        _blink_lock.release()
+
+
+def fetch_and_print_text(answer_url, dry_run=False):
+    """GET the stored answer and print just the text part.
+
+    Never raises: every failure mode (network, HTTP, JSON, bad values) is
+    reported and the sequence is simply skipped.
+    """
+    if not _blink_lock.acquire(blocking=False):
+        print("[answer] a fetch is already in progress - request ignored")
+        return
+    try:
+        print(f"[answer] fetching {answer_url}" + (" (dry-run)" if dry_run else ""))
+        try:
+            res = requests.get(answer_url, timeout=HTTP_TIMEOUT)
+        except requests.RequestException as e:
+            print(f"[answer] request failed: {e}")
+            return
+
+        if res.status_code != 200:
+            print(f"[answer] HTTP {res.status_code} from answer endpoint: "
+                  f"{res.text[:200]!r}")
+            return
+        try:
+            payload = res.json()
+        except ValueError:
+            print(f"[answer] invalid JSON from answer endpoint: {res.text[:200]!r}")
             return
 
         text = payload.get("text")
-        total = sum(n * 2 for n in values)
-        suffix = f", text {text!r}" if text else ""
-        print(f"[blink] answer {values}{suffix} -> {total} num_lock presses")
-        perform_blinks(values, dry_run=dry_run)
+        if text:
+            print(f"[answer] text: {text!r}")
+        else:
+            print("[answer] no text in response")
     finally:
         _blink_lock.release()
 
@@ -215,6 +291,17 @@ def on_key_press(key):
                     # key presses never block the global listeners
                     threading.Thread(
                         target=fetch_and_blink,
+                        args=(ANSWER_URL,),
+                        kwargs={"dry_run": DRY_RUN},
+                        daemon=True,
+                    ).start()
+                elif key_char == '2':
+                    key_pressed = False
+                    print("[answer] `+2 received - fetching text")
+                    # Run in a background thread so the HTTP fetch and the
+                    # key presses never block the global listeners
+                    threading.Thread(
+                        target=fetch_and_print_text,
                         args=(ANSWER_URL,),
                         kwargs={"dry_run": DRY_RUN},
                         daemon=True,
