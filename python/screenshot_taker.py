@@ -7,13 +7,13 @@ hold ` (backtick) and click two points
 
 ` + 1
     fetch the stored answer from the server (GET /answer) and blink it on
-    the Num Lock key
+    the Caps Lock key
 
     (other backtick+number keys are reserved for future features)
 
 Blink code
 ----------
-Every stored answer value n is blinked as n*2 slow Num Lock blinks
+Every stored answer value n is blinked as n*2 slow Caps Lock blinks
 (HOLD_SECONDS on, GAP_SECONDS off). When several values are stored
 (for example [2, 3]) they are blinked in order with a PAUSE_BETWEEN_VALUES
 pause between them.
@@ -25,7 +25,7 @@ python screenshot_taker.py
 python screenshot_taker.py --self-test
     offline validation of the parse/blink logic (no keys pressed)
 python screenshot_taker.py --self-test --real-key
-    as above, plus one real num_lock press/release pair to confirm the
+    as above, plus one real caps_lock press/release pair to confirm the
     LED actually toggles (and restore it afterwards)
 python screenshot_taker.py --blink-now [--api-base URL] [--dry-run]
     fetch and blink the stored answer once, then exit
@@ -45,12 +45,12 @@ from pynput.keyboard import KeyCode, Key, Controller
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-API_BASE = "https://helppexamsimple-production.up.railway.app"
+API_BASE = "https://helppexamsimple-production-9ca3cd94.up.railway.app"
 
 UPLOAD_URL = API_BASE + "/upload"
 ANSWER_URL = API_BASE + "/answer"
 
-HOLD_SECONDS = 0.25          # how long num_lock stays on per blink
+HOLD_SECONDS = 0.25          # how long caps_lock stays on per blink
 GAP_SECONDS = 0.25          # off time between two blinks
 PAUSE_BETWEEN_VALUES = 2.0  # pause between consecutive answer values
 HTTP_TIMEOUT = 10           # seconds, for the answer request
@@ -125,15 +125,15 @@ def extract_answer(payload):
 # ---------------------------------------------------------------------------
 # Blinking
 # ---------------------------------------------------------------------------
-def press_num_lock_once():
-    """One slow blink: hold num_lock on for HOLD_SECONDS, then release."""
-    kbd.press(Key.num_lock)
+def press_caps_lock_once():
+    """One slow blink: hold caps_lock on for HOLD_SECONDS, then release."""
+    kbd.press(Key.caps_lock)
     time.sleep(HOLD_SECONDS)
-    kbd.release(Key.num_lock)
+    kbd.release(Key.caps_lock)
 
 
 def perform_blinks(values, dry_run=False):
-    """Blink each value n as n*2 num_lock presses. Returns total presses."""
+    """Blink each value n as n*2 caps_lock presses. Returns total presses."""
     total = 0
     for idx, n in enumerate(values):
         if idx > 0:
@@ -144,17 +144,17 @@ def perform_blinks(values, dry_run=False):
         count = n * 2
         total += count
         if dry_run:
-            print(f"  [plan] value {n}: num_lock x{count} (not pressing)")
+            print(f"  [plan] value {n}: caps_lock x{count} (not pressing)")
             continue
-        print(f"  value {n}: num_lock x{count}")
+        print(f"  value {n}: caps_lock x{count}")
         for _ in range(count):
-            press_num_lock_once()
+            press_caps_lock_once()
             time.sleep(GAP_SECONDS)
     return total
 
 
 def fetch_and_blink(answer_url, dry_run=False):
-    """GET the stored answer and blink it on the Num Lock key.
+    """GET the stored answer and blink it on the Caps Lock key.
 
     Never raises: every failure mode (network, HTTP, JSON, bad values) is
     reported and the sequence is simply skipped.
@@ -212,7 +212,7 @@ def fetch_and_blink(answer_url, dry_run=False):
         if values:
             total = sum(n * 2 for n in values)
             suffix = f", text {text!r}" if text else ""
-            print(f"[blink] answer {values}{suffix} -> {total} num_lock presses")
+            print(f"[blink] answer {values}{suffix} -> {total} caps_lock presses")
             perform_blinks(values, dry_run=dry_run)
 
             # After blinking values, type the received text if present
@@ -393,30 +393,30 @@ def take_and_send_screenshot():
 # ---------------------------------------------------------------------------
 # Self test / validation
 # ---------------------------------------------------------------------------
-def num_lock_state():
-    """Current Num Lock LED state (0 or 1); None when not on Windows."""
+def caps_lock_state():
+    """Current Caps Lock LED state (0 or 1); None when not on Windows."""
     if os.name != 'nt':
         return None
     import ctypes
-    return ctypes.windll.user32.GetKeyState(0x90) & 1
+    return ctypes.windll.user32.GetKeyState(0x14) & 1
 
 
 def real_key_check():
-    """Press num_lock once and confirm the LED actually toggled, then restore
+    """Press caps_lock once and confirm the LED actually toggled, then restore
     it. Returns an error string, or None on success."""
-    before = num_lock_state()
+    before = caps_lock_state()
     if before is None:
-        return "num_lock state cannot be read on this platform"
-    press_num_lock_once()
+        return "caps_lock state cannot be read on this platform"
+    press_caps_lock_once()
     time.sleep(0.1)
-    after = num_lock_state()
+    after = caps_lock_state()
     if after == before:
-        return f"num_lock LED did not toggle (state {before} before and after)"
-    press_num_lock_once()
+        return f"caps_lock LED did not toggle (state {before} before and after)"
+    press_caps_lock_once()
     time.sleep(0.1)
-    restored = num_lock_state()
+    restored = caps_lock_state()
     if restored != before:
-        return "num_lock LED not restored to its original state"
+        return "caps_lock LED not restored to its original state"
     return None
 
 
@@ -460,13 +460,13 @@ def self_test():
 
     args = getattr(self_test, "args", None)
     if args is not None and args.real_key:
-        print("Self-test: real num_lock key press")
+        print("Self-test: real caps_lock key press")
         err = real_key_check()
         if err:
             failed.append("real-key")
             print(f"  FAIL {err}")
         else:
-            print("  PASS num_lock LED toggled and was restored")
+            print("  PASS caps_lock LED toggled and was restored")
 
     if failed:
         print(f"SELF-TEST FAILED: {failed}")
@@ -491,7 +491,7 @@ def run_listeners():
     mouse_listener.start()
 
     print("Screenshot taker active - hold ` (backtick) and click 2 points on screen")
-    print(f"` + 1 fetches the answer and blinks it on Num Lock"
+    print(f"` + 1 fetches the answer and blinks it on Caps Lock"
           f"{' (dry-run: no keys pressed)' if DRY_RUN else ''}")
     print("Press Ctrl+C to exit")
 
@@ -512,11 +512,11 @@ def parse_args(argv):
     parser.add_argument('--api-base',
                         help=f"override the API base URL (default: {API_BASE})")
     parser.add_argument('--dry-run', action='store_true',
-                        help='plan the blinks without pressing num_lock')
+                        help='plan the blinks without pressing caps_lock')
     parser.add_argument('--self-test', action='store_true',
                         help='run offline validation and exit')
     parser.add_argument('--real-key', action='store_true',
-                        help='with --self-test: also verify a real num_lock '
+                        help='with --self-test: also verify a real caps_lock '
                              'press toggles the LED')
     parser.add_argument('--blink-now', action='store_true',
                         help='fetch and blink the stored answer once, then '
