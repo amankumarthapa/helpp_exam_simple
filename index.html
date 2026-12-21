@@ -445,13 +445,6 @@
       setStatus('', false);
     }
 
-    // The Answer panel reflects the image currently being answered.
-    // Whenever the current image changes, the stored answer belongs to a
-    // previous image and must not keep being shown next to the new question.
-    function resetAnswerDisplay() {
-      currentAnswerEl.textContent = 'Not set';
-    }
-
     // Create all option buttons (1 through OPTION_COUNT). Clicking toggles the option.
     const OPTION_COUNT = 6;
 
@@ -556,8 +549,8 @@
           imageQueue = [];
         }
         resetSelectionForCurrentImage();
-        resetAnswerDisplay();
         renderQueue();
+        setStatus('Answer saved', false);
 
         // Thank-you popup, then the next queued image (or the home view) is shown
         alert('Thank you! Your answer has been submitted.');
